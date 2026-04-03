@@ -1,0 +1,64 @@
+server:
+  gateway:
+    port: 8080
+  user:
+    port: 50051
+  video:
+    port: 50052
+  interaction:
+    port: 50053
+  relation:
+    port: 50054
+  agent:
+    port: 50055
+
+machine_id: 1  # 雪花算法机器 ID，集群部署时每个节点必须唯一（取值范围 0~1023）
+
+mysql:
+  host: mysql
+  port: 3306
+  user: root
+  password: "root"
+  dbname: douyin
+  charset: utf8mb4
+  parse_time: true
+  loc: Local
+
+redis:
+  host: redis
+  port: 6379
+  password: ""
+  db: 0
+  pool_size: 50
+
+etcd:
+  endpoints:
+    - etcd:2379  # 生产环境填写多个节点地址实现高可用
+  dial_timeout: 5     # 连接超时（秒）
+
+rabbitmq:
+  host: rabbitmq
+  port: 5672
+  user: guest
+  password: "guest"
+  vhost: /
+
+jwt:
+  secret: "your_super_secret_key_change_in_production"
+  expire_hours: 72
+
+llm:
+  base_url: "https://dashscope.aliyuncs.com/compatible-mode/v1"
+  api_key: "sk-a25566e382b5494bb5f55aca08d8c1cf"
+  model_name: "qwen3-omni-flash-2025-12-01"
+  timeout_seconds: 30
+
+minio:
+  endpoint: "minio:9000"          # MinIO 服务地址（不含协议前缀）
+  access_key: "your_minio_access_key"
+  secret_key: "your_minio_secret_key"
+  bucket_name: "douyin-videos"         # 默认 Bucket，初始化时若不存在会自动创建
+  use_ssl: false                       # 本地开发 false，生产 HTTPS 环境改为 true
+
+pprof:
+  listen_addr: "0.0.0.0:6060"  # PProf 监控端口，访问 http://host:6060/debug/pprof/

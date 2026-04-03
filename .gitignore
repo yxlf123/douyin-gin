@@ -1,0 +1,21 @@
+# Go 编译产物
+bin/
+pkg/
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+
+# 依赖目录（无需传，通过 go mod 重新下载）
+vendor/
+
+# IDE 配置
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# 环境变量文件（敏感信息，单独传输）
+.env
+.env.local

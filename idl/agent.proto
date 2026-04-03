@@ -1,0 +1,26 @@
+syntax = "proto3";
+
+package douyin.agent;
+
+option go_package = "./pb/agent";
+
+// GetRecommendFeedRequest 个性化推荐请求。
+// latest_time 用于翻页去重：客户端将上次返回列表中最早的时间戳传回，
+// Agent 可据此过滤已曝光内容（此字段为可选，服务端以 user_seen Redis Set 兜底去重）。
+message GetRecommendFeedRequest {
+  int64 user_id     = 1; // 当前用户 ID（0 = 游客，走冷启动最新流）
+  int64 latest_time = 2; // 翻页游标（Unix ms），首次传 0
+}
+
+// GetRecommendFeedResponse 个性化推荐响应。
+// 只返回 video_id_list，由网关调用 Video 服务 BatchGetVideoByIDs 拉取详情。
+message GetRecommendFeedResponse {
+  int32          status_code   = 1;
+  string         status_msg    = 2;
+  repeated int64 video_id_list = 3; // 推荐视频 ID 列表（已乱序排列）
+}
+
+service AgentService {
+  // GetRecommendFeed 获取个性化推荐视频 ID 列表
+  rpc GetRecommendFeed (GetRecommendFeedRequest) returns (GetRecommendFeedResponse);
+}

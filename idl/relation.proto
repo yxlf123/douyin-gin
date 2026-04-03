@@ -1,0 +1,81 @@
+syntax = "proto3";
+
+package douyin.relation;
+
+option go_package = "./pb/relation";
+
+// ═══════════════════════════════════════════════════
+//  RelationAction — 关注 / 取消关注
+// ═══════════════════════════════════════════════════
+
+message RelationActionRequest {
+  int64 actor_id    = 1; // 操作发起者 ID（当前登录用户）
+  int64 to_user_id  = 2; // 目标用户 ID
+  int32 action_type = 3; // 1-关注  2-取消关注
+}
+
+message RelationActionResponse {
+  int32  status_code = 1;
+  string status_msg  = 2;
+}
+
+// ═══════════════════════════════════════════════════
+//  GetFollowList — 关注列表
+//  返回 user_id_list，由 Gateway 并发调用 User 服务批量查详情，实现数据聚合
+// ═══════════════════════════════════════════════════
+
+message GetFollowListRequest {
+  int64 user_id = 1; // 目标用户 ID
+}
+
+message GetFollowListResponse {
+  int32           status_code  = 1;
+  string          status_msg   = 2;
+  repeated int64  user_id_list = 3; // 该用户关注的人的 ID 列表
+}
+
+// ═══════════════════════════════════════════════════
+//  GetFollowerList — 粉丝列表
+// ═══════════════════════════════════════════════════
+
+message GetFollowerListRequest {
+  int64 user_id = 1;
+}
+
+message GetFollowerListResponse {
+  int32           status_code  = 1;
+  string          status_msg   = 2;
+  repeated int64  user_id_list = 3; // 该用户的粉丝 ID 列表
+}
+
+// ═══════════════════════════════════════════════════
+//  IsFollowing — 内部接口，判断 A 是否关注了 B
+//  供 User / Video 服务在组装 is_follow 字段时调用
+// ═══════════════════════════════════════════════════
+
+message IsFollowingRequest {
+  int64 actor_id   = 1; // 发起者
+  int64 target_id  = 2; // 被查询者
+}
+
+message IsFollowingResponse {
+  bool is_following = 1;
+}
+
+// ═══════════════════════════════════════════════════
+//  RelationService RPC 接口
+// ═══════════════════════════════════════════════════
+
+service RelationService {
+  // RelationAction 关注或取消关注某用户
+  rpc RelationAction   (RelationActionRequest)   returns (RelationActionResponse);
+
+  // GetFollowList 获取我的关注列表（返回 ID 列表）
+  rpc GetFollowList    (GetFollowListRequest)     returns (GetFollowListResponse);
+
+  // GetFollowerList 获取我的粉丝列表（返回 ID 列表）
+  rpc GetFollowerList  (GetFollowerListRequest)   returns (GetFollowerListResponse);
+
+  // IsFollowing 内部服务间调用：判断是否存在关注关系
+  rpc IsFollowing      (IsFollowingRequest)       returns (IsFollowingResponse);
+}

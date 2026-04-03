@@ -1,0 +1,89 @@
+services:
+  # ── 1. API 网关 (对外暴露 HTTP 接口) ──
+  gateway:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        SERVICE_PATH: app/gateway/cmd
+    container_name: douyin-gateway
+    restart: on-failure
+    ports:
+      - "8080:8080"    # 业务对外 HTTP 端口
+      - "16060:6060"   # PProf 监控端口 (浏览器访问 localhost:16060/debug/pprof/)
+    networks:
+      - douyin_net
+
+  # ── 2. 用户服务 ──
+  user:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        SERVICE_PATH: app/user/cmd
+    container_name: douyin-user
+    restart: on-failure
+    # 注意：不映射 50051，保护内部 gRPC 接口
+    ports:
+      - "16061:6060"   # PProf 监控端口
+    networks:
+      - douyin_net
+
+  # ── 3. 视频服务 ──
+  video:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        SERVICE_PATH: app/video/cmd
+    container_name: douyin-video
+    restart: on-failure
+    ports:
+      - "16062:6060"
+    networks:
+      - douyin_net
+
+  interaction:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        SERVICE_PATH: app/interaction/cmd
+    container_name: douyin-interaction
+    restart: on-failure
+    ports:
+      - "16063:6060"
+    networks:
+      - douyin_net
+
+  relation:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        SERVICE_PATH: app/relation/cmd
+    container_name: douyin-relation
+    restart: on-failure
+    ports:
+      - "16064:6060"   # PProf 监控端口
+    networks:
+      - douyin_net
+
+
+  agent:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        SERVICE_PATH: app/agent/cmd
+    container_name: douyin-agent
+    restart: on-failure
+    ports:
+      - "16065:6060"   # PProf 监控端口
+    networks:
+      - douyin_net
+
+# 声明使用外部提前建好的网络（由 docker-compose-env.yml 创建）
+networks:
+  douyin_net:
+    external: true

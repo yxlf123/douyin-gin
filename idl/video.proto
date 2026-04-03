@@ -1,0 +1,104 @@
+syntax = "proto3";
+
+package douyin.video;
+
+option go_package = "./pb/video";
+
+// ═══════════════════════════════════════════════════
+//  核心数据模型
+// ═══════════════════════════════════════════════════
+
+// Video 视频信息模型。
+// author_id 只存用户 ID，不内嵌 User 对象，解耦 User 服务。
+message Video {
+  int64  id            = 1;  // 视频 ID（雪花算法）
+  int64  author_id     = 2;  // 作者用户 ID
+  string play_url      = 3;  // 视频播放 URL（MinIO/CDN）
+  string cover_url     = 4;  // 视频封面 URL
+  int64  favorite_count = 5; // 点赞数
+  int64  comment_count  = 6; // 评论数
+  bool   is_favorite   = 7;  // 当前用户是否已点赞
+  string title         = 8;  // 视频标题
+}
+
+// ═══════════════════════════════════════════════════
+//  Feed — 刷视频流
+// ═══════════════════════════════════════════════════
+
+message FeedRequest {
+  int64 latest_time = 1; // 上次刷到视频中最早的时间戳（Unix ms），首次传 0
+  int64 actor_id    = 2; // 当前用户 ID（软鉴权，游客传 0）
+}
+
+message FeedResponse {
+  int32          status_code = 1;
+  string         status_msg  = 2;
+  repeated Video video_list  = 3; // 本批视频列表（按时间倒序）
+  int64          next_time   = 4; // 本批视频中最早的时间戳，供下次翻页使用
+}
+
+// ═══════════════════════════════════════════════════
+//  PutVideo — 发布视频元数据
+// ═══════════════════════════════════════════════════
+
+message PutVideoRequest {
+  int64  author_id = 1; // 作者 ID
+  string play_url  = 2; // MinIO 视频存储路径
+  string cover_url = 3; // 封面路径
+  string title     = 4; // 视频标题
+}
+
+message PutVideoResponse {
+  int32  status_code = 1;
+  string status_msg  = 2;
+  int64  video_id    = 3; // 新创建的视频 ID
+}
+
+// ═══════════════════════════════════════════════════
+//  GetPublishList — 获取用户发布列表
+// ═══════════════════════════════════════════════════
+
+message GetPublishListRequest {
+  int64 user_id  = 1; // 目标用户 ID
+  int64 actor_id = 2; // 当前请求者 ID（用于计算 is_favorite）
+}
+
+message GetPublishListResponse {
+  int32          status_code = 1;
+  string         status_msg  = 2;
+  repeated Video video_list  = 3;
+}
+
+// ═══════════════════════════════════════════════════
+//  BatchGetVideoByIDs — 内部接口，按 ID 批量获取视频
+//  供 Gateway 在聚合互动/收藏列表时批量拉取视频详情
+// ═══════════════════════════════════════════════════
+
+message BatchGetVideoByIDsRequest {
+  repeated int64 video_id_list = 1;
+  int64          actor_id      = 2; // 用于计算 is_favorite
+}
+
+message BatchGetVideoByIDsResponse {
+  int32          status_code = 1;
+  string         status_msg  = 2;
+  repeated Video video_list  = 3; // 顺序与 video_id_list 保持一致
+}
+
+// ═══════════════════════════════════════════════════
+//  VideoService RPC 接口
+// ═══════════════════════════════════════════════════
+
+service VideoService {
+  // Feed 刷视频流（时间线分页）
+  rpc Feed               (FeedRequest)               returns (FeedResponse);
+
+  // PutVideo 发布视频元数据（客户端已完成 MinIO 直传后调用）
+  rpc PutVideo           (PutVideoRequest)            returns (PutVideoResponse);
+
+  // GetPublishList 获取指定用户的作品列表
+  rpc GetPublishList     (GetPublishListRequest)      returns (GetPublishListResponse);
+
+  // BatchGetVideoByIDs 内部聚合用：按 ID 批量查视频
+  rpc BatchGetVideoByIDs (BatchGetVideoByIDsRequest)  returns (BatchGetVideoByIDsResponse);
+}

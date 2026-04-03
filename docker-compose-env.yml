@@ -1,0 +1,96 @@
+services:
+  # ── 1. 关系型数据库 ──
+  mysql:
+    image: mysql:8.0
+    container_name: douyin-mysql
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: "root" # 与 config.yaml 保持一致
+      MYSQL_DATABASE: "douyin"                   # 自动创建 douyin 数据库
+      TZ: Asia/Shanghai
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql                # 挂载数据卷，防止重启丢数据
+    networks:
+      - douyin_net
+
+  # ── 2. 缓存与画像数据库 ──
+  redis:
+    image: redis:7.0-alpine
+    container_name: douyin-redis
+    restart: always
+    environment:
+      TZ: Asia/Shanghai
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - douyin_net
+
+  # ── 3. 消息队列 ──
+  rabbitmq:
+    image: rabbitmq:3-management-alpine          # 带 management 的版本包含网页控制台
+    container_name: douyin-rabbitmq
+    restart: always
+    environment:
+      RABBITMQ_DEFAULT_USER: "guest"             # 与 config.yaml 保持一致
+      RABBITMQ_DEFAULT_PASS: "guest"
+      TZ: Asia/Shanghai
+    ports:
+      - "5672:5672"   # 业务代码通信端口
+      - "15672:15672" # 浏览器访问的网页控制台端口
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    networks:
+      - douyin_net
+
+  # ── 4. 微服务注册中心 ──
+  etcd:
+    image: quay.io/coreos/etcd:v3.5.16
+    container_name: douyin-etcd
+    restart: always
+    environment:
+      - ALLOW_NONE_AUTHENTICATION=yes
+      - ETCD_LISTEN_CLIENT_URLS=http://0.0.0.0:2379
+      - ETCD_ADVERTISE_CLIENT_URLS=http://etcd:2379
+      - TZ=Asia/Shanghai
+    ports:
+      - "2379:2379"
+    volumes:
+      - etcd_data:/bitnami/etcd/data
+    networks:
+      - douyin_net
+
+  # ── 5. 对象存储 (视频与封面) ──
+  minio:
+    image: minio/minio:latest
+    container_name: douyin-minio
+    restart: always
+    environment:
+      MINIO_ROOT_USER: "your_minio_access_key"   # 与 config.yaml 保持一致
+      MINIO_ROOT_PASSWORD: "your_minio_secret_key"
+      TZ: Asia/Shanghai
+    ports:
+      - "9000:9000"   # API 端口
+      - "9001:9001"   # 浏览器访问的网页控制台端口
+    command: server /data --console-address ":9001"
+    volumes:
+      - minio_data:/data
+    networks:
+      - douyin_net
+
+# 声明数据卷（交由 Docker 物理机统一管理）
+volumes:
+  mysql_data:
+  redis_data:
+  rabbitmq_data:
+  etcd_data:
+  minio_data:
+
+# 声明自定义的桥接网络，让所有容器互通
+networks:
+  douyin_net:
+    name: douyin_net
+    driver: bridge

@@ -1,0 +1,105 @@
+syntax = "proto3";
+
+package douyin.user;
+
+option go_package = "./pb/user";
+
+// ═══════════════════════════════════════════════════
+//  核心数据模型
+// ═══════════════════════════════════════════════════
+
+// User 用户基础信息（字段与抖音官方 API 对齐）
+message User {
+  int64  id               = 1;  // 用户 ID（雪花算法生成）
+  string name             = 2;  // 用户昵称
+  int64  follow_count     = 3;  // 关注数
+  int64  follower_count   = 4;  // 粉丝数
+  bool   is_follow        = 5;  // 当前请求者（actor）是否已关注该用户
+  string avatar           = 6;  // 头像 URL
+  string background_image = 7;  // 个人页顶部背景图 URL
+  string signature        = 8;  // 个人简介
+  int64  total_favorited  = 9;  // 作品累计获赞总数
+  int64  work_count       = 10; // 作品（视频）数量
+  int64  favorite_count   = 11; // 该用户点赞过的视频数量
+}
+
+// ═══════════════════════════════════════════════════
+//  Register — 用户注册
+// ═══════════════════════════════════════════════════
+
+message RegisterRequest {
+  string username = 1; // 用户名
+  string password = 2; // 明文密码（通过 TLS 传输，服务端存储 bcrypt 哈希）
+}
+
+message RegisterResponse {
+  int32  status_code = 1; // 状态码：0 成功，非 0 失败
+  string status_msg  = 2; // 错误描述，成功时为空
+  int64  user_id     = 3; // 注册分配的用户 ID
+  string token       = 4; // JWT Token
+}
+
+// ═══════════════════════════════════════════════════
+//  Login — 用户登录
+// ═══════════════════════════════════════════════════
+
+message LoginRequest {
+  string username = 1;
+  string password = 2;
+}
+
+message LoginResponse {
+  int32  status_code = 1;
+  string status_msg  = 2;
+  int64  user_id     = 3;
+  string token       = 4; // JWT Token
+}
+
+// ═══════════════════════════════════════════════════
+//  GetUserInfo — 获取单个用户信息
+// ═══════════════════════════════════════════════════
+
+message GetUserInfoRequest {
+  int64 user_id  = 1; // 目标用户 ID
+  int64 actor_id = 2; // 当前登录用户 ID（用于计算 is_follow；未登录传 0）
+}
+
+message GetUserInfoResponse {
+  int32  status_code = 1;
+  string status_msg  = 2;
+  User   user        = 3;
+}
+
+// ═══════════════════════════════════════════════════
+//  BatchGetUserInfo — 批量获取用户信息
+//  解决视频流 / 评论列表场景下的 N+1 串行调用性能瓶颈
+// ═══════════════════════════════════════════════════
+
+message BatchGetUserInfoRequest {
+  repeated int64 user_id_list = 1; // 目标用户 ID 列表（单次建议 ≤ 100）
+  int64          actor_id     = 2; // 当前登录用户 ID（批量计算 is_follow）
+}
+
+message BatchGetUserInfoResponse {
+  int32         status_code = 1;
+  string        status_msg  = 2;
+  repeated User user_list   = 3; // 顺序与 user_id_list 保持一致
+}
+
+// ═══════════════════════════════════════════════════
+//  UserService RPC 接口
+// ═══════════════════════════════════════════════════
+
+service UserService {
+  // Register 用户注册
+  rpc Register         (RegisterRequest)         returns (RegisterResponse);
+
+  // Login 用户登录
+  rpc Login            (LoginRequest)            returns (LoginResponse);
+
+  // GetUserInfo 获取单个用户详情
+  rpc GetUserInfo      (GetUserInfoRequest)      returns (GetUserInfoResponse);
+
+  // BatchGetUserInfo 批量获取用户信息（视频流 / 评论列表专用，避免 N+1）
+  rpc BatchGetUserInfo (BatchGetUserInfoRequest) returns (BatchGetUserInfoResponse);
+}

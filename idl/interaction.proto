@@ -1,0 +1,123 @@
+syntax = "proto3";
+
+package douyin.interaction;
+
+option go_package = "./pb/interaction";
+
+// ═══════════════════════════════════════════════════
+//  核心数据模型
+// ═══════════════════════════════════════════════════
+
+// Comment 评论模型。
+// user_id 只存 ID，不内嵌 User 对象，解耦 User 服务。
+message Comment {
+  int64  id          = 1; // 评论 ID（雪花算法）
+  int64  user_id     = 2; // 评论者用户 ID
+  string content     = 3; // 评论内容
+  string create_date = 4; // 创建日期（格式：MM-DD）
+}
+
+// ═══════════════════════════════════════════════════
+//  FavoriteAction — 点赞 / 取消点赞
+// ═══════════════════════════════════════════════════
+
+message FavoriteActionRequest {
+  int64 user_id     = 1; // 操作用户 ID
+  int64 video_id    = 2; // 目标视频 ID
+  int32 action_type = 3; // 1-点赞  2-取消点赞
+}
+
+message FavoriteActionResponse {
+  int32  status_code = 1;
+  string status_msg  = 2;
+}
+
+// ═══════════════════════════════════════════════════
+//  GetFavoriteList — 获取点赞的视频列表
+//  返回 video_id_list，由 Gateway 并发到 Video 服务批量拉取详情
+// ═══════════════════════════════════════════════════
+
+message GetFavoriteListRequest {
+  int64 user_id = 1;
+}
+
+message GetFavoriteListResponse {
+  int32           status_code   = 1;
+  string          status_msg    = 2;
+  repeated int64  video_id_list = 3; // 用户点赞过的视频 ID 列表
+}
+
+// ═══════════════════════════════════════════════════
+//  CommentAction — 发布 / 删除评论
+// ═══════════════════════════════════════════════════
+
+message CommentActionRequest {
+  int64  user_id      = 1; // 操作用户 ID
+  int64  video_id     = 2; // 目标视频 ID
+  int32  action_type  = 3; // 1-发布评论  2-删除评论
+  string comment_text = 4; // 评论内容（action_type=1 时必填）
+  int64  comment_id   = 5; // 要删除的评论 ID（action_type=2 时必填）
+}
+
+message CommentActionResponse {
+  int32   status_code = 1;
+  string  status_msg  = 2;
+  Comment comment     = 3; // 发布成功时返回完整评论对象（删除时为空）
+}
+
+// ═══════════════════════════════════════════════════
+//  GetCommentList — 评论列表
+// ═══════════════════════════════════════════════════
+
+message GetCommentListRequest {
+  int64 video_id = 1;
+}
+
+message GetCommentListResponse {
+  int32            status_code  = 1;
+  string           status_msg   = 2;
+  repeated Comment comment_list = 3;
+}
+
+// ═══════════════════════════════════════════════════
+//  GetVideoFavoriteCount — 内部接口
+//  供 Video 服务在组装 favorite_count / is_favorite 字段时批量查询
+// ═══════════════════════════════════════════════════
+
+message GetVideoFavoriteCountRequest {
+  repeated int64 video_id_list = 1;
+  int64          actor_id      = 2; // 用于计算 is_favorite
+}
+
+message VideoFavoriteInfo {
+  int64 video_id      = 1;
+  int64 favorite_count = 2;
+  bool  is_favorite   = 3;
+}
+
+message GetVideoFavoriteCountResponse {
+  int32                     status_code = 1;
+  string                    status_msg  = 2;
+  repeated VideoFavoriteInfo items       = 3;
+}
+
+// ═══════════════════════════════════════════════════
+//  InteractionService RPC 接口
+// ═══════════════════════════════════════════════════
+
+service InteractionService {
+  // FavoriteAction 点赞或取消点赞
+  rpc FavoriteAction         (FavoriteActionRequest)         returns (FavoriteActionResponse);
+
+  // GetFavoriteList 获取我点赞的视频（返回 ID 列表，由 Gateway 聚合）
+  rpc GetFavoriteList        (GetFavoriteListRequest)        returns (GetFavoriteListResponse);
+
+  // CommentAction 发布或删除评论
+  rpc CommentAction          (CommentActionRequest)          returns (CommentActionResponse);
+
+  // GetCommentList 获取视频的评论列表
+  rpc GetCommentList         (GetCommentListRequest)         returns (GetCommentListResponse);
+
+  // GetVideoFavoriteCount 内部接口：批量查视频的点赞数和当前用户是否点赞
+  rpc GetVideoFavoriteCount  (GetVideoFavoriteCountRequest)  returns (GetVideoFavoriteCountResponse);
+}
